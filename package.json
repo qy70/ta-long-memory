@@ -1,7 +1,7 @@
 {
-  "name": "directory-first-retrieval",
-  "version": "1.0.0",
-  "description": "Zero-dependency reference implementation of Directory-First Two-Pass Retrieval: lightweight catalog routing in Pass 1 and deterministic, budget-enforced content fetching in Pass 2.",
+  "name": "ta-long-memory",
+  "version": "1.1.0",
+  "description": "Ta (祂) — Cross-platform Long-Memory AI Application (Android v2.1.4 + Web PWA) & MIT core modules for Directory-First Two-Pass Retrieval and Worldview Era Gating.",
   "type": "module",
   "main": "./src/index.mjs",
   "exports": {
@@ -9,7 +9,8 @@
     "./catalog": "./src/catalog.mjs",
     "./select": "./src/select.mjs",
     "./fetch": "./src/fetch.mjs",
-    "./pipeline": "./src/pipeline.mjs"
+    "./pipeline": "./src/pipeline.mjs",
+    "./worldview-guard": "./src/worldview-guard.mjs"
   },
   "engines": {
     "node": ">=18.0.0"
@@ -19,17 +20,18 @@
     "demo": "node examples/demo.mjs"
   },
   "keywords": [
-    "rag",
+    "long-memory-ai",
     "context-engineering",
     "two-pass-retrieval",
-    "llm-agents",
+    "worldview-guard",
+    "llm-memory",
     "token-budget",
     "zero-dependency"
   ],
-  "author": "Qianyu (Jiahua Wang) <https://ssrqy.cn/work/>",
+  "author": "Qianyu <https://ssrqy.cn/en/projects/ta/>",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/qy70/directory-first-retrieval.git"
+    "url": "https://github.com/qy70/ta-long-memory.git"
   }
 }

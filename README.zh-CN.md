@@ -1,74 +1,83 @@
-# 目录驱动两阶段检索（Directory-First Two-Pass Retrieval）
+<h1 align="center">「祂 / Ta」— 长记忆 AI 应用与核心开源引擎</h1>
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+<p align="center">
+  <strong>独立设计并上线的跨端长记忆 AI 应用（Android <code>v2.1.4</code> + Web PWA）</strong><br>
+  目录优先两阶段召回 · 四主语记忆隔离与人工编辑锁 · 世界观时代工具门控
+</p>
 
-一个**零依赖、Node.js ESM (`>=18`)** 的最小可运行参考实现：既不把全部知识库一次性塞进 prompt（Naive Prompt Stuffing），也不盲目按固定字符切块跑向量检索（Blind Vector RAG）。
+<p align="center">
+  <a href="README.md">English</a> &nbsp;·&nbsp; 简体中文
+</p>
 
-本仓库将该检索模式拆分为两个职责明确的阶段：
-1. **第一轮（Pass 1：轻量目录路由）：** 选择器只阅读由「分组 ID + 标题 + 一句话摘要 + 标签 + token 估算」构成的轻量目录，决策本次回答真正需要的分组 ID。
-2. **第二轮（Pass 2：确定性预算调取）：** 确定性调取器优先注入所有 `resident`（常驻层）规则，随后按 `priority` 降序装入所选分组原文，严守上下文预算上限（默认 `70%` 上下文窗口），超限时按边界安全截断或丢弃，并输出完整可审计的 `trace` 报告。
+<p align="center">
+  <a href="https://ssrqy.cn/ta/app/"><img src="https://img.shields.io/badge/在线体验_Web_PWA-ssrqy.cn%2Fta%2Fapp-2f6fed?style=flat-square" alt="Web PWA"></a>
+  <a href="https://ssrqy.cn/projects/ta/"><img src="https://img.shields.io/badge/架构详述-ssrqy.cn%2Fprojects%2Fta-27272a?style=flat-square" alt="架构详述"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/核心源码协议-MIT-27272a?style=flat-square" alt="MIT 协议"></a>
+  <img src="https://img.shields.io/badge/运行依赖-零依赖_Node_ESM-27272a?style=flat-square" alt="零依赖">
+</p>
 
----
-
-## 为什么不用全量塞入或盲切向量？
-
-- **不直接全量塞入 Prompt：** 无关文档会稀释模型注意力、推高延迟，并让每轮调用的 token 成本随知识库线性膨胀。
-- **不盲目切块做向量 RAG：** 运营 SOP、系统规则与业务手册天然具有完整段落结构，机械切块会割裂前提条件与操作步骤，且难以确保关键常驻规则 100% 在场。
-- **目录驱动两阶段检索：** 第一轮用极小目录定位逻辑分组，第二轮用确定性代码强制保障常驻层、优先级与硬预算边界。
-
----
-
-## 架构概览
-
-```text
-用户问题 (Query)
-    │
-    ▼
-┌─────────────────────────────────────────────────────────────────┐
-│ Pass 1：轻量目录路由（结构性隔离，绝不暴露原文）                │
-│   输入：轻量目录索引（ID、标题、摘要、标签、Token 估算）        │
-│   路由：默认规则选择器 createKeywordSelector()                   │
-│         或可注入 LLM 适配器 createLlmSelector({ complete })     │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │ selectedIds
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│ Pass 2：确定性预算调取（默认严守 70% 上下文窗口上限）           │
-│   1. 常驻层（resident: true）始终最先完整注入                   │
-│   2. 过滤幻觉 ID，按 priority 降序装入所选分组原文              │
-│   3. 超限按词/行边界截断或丢弃，并生成完整预算与节省统计报告    │
-└─────────────────────────────────────────────────────────────────┘
-```
+> **产品与开源边界说明：** **「祂 / Ta」** 是已公网交付运行的跨端长记忆产品（Android `v2.1.4` + Web PWA，在线体验地址：[**ssrqy.cn/ta/app/**](https://ssrqy.cn/ta/app/)）。本仓库遵循 MIT 协议公开其**零依赖核心工程模块**（目录优先两阶段召回、70% 预算强制裁剪与世界观时代工具门控）与系统架构文档；完整客户端 UI、Android Keystore 绑定及同源代理服务端不在此仓公开分发。
 
 ---
 
-## 快速开始
+## 实机产品界面
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/ta-home.webp" alt="祂多角色与世界观管理首页" width="100%"><br>
+      <sub><strong>多角色与世界观矩阵</strong><br>独立管理时代设定、性格档案与记忆作用域</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/ta-chat.webp" alt="祂世界观工具门控对话界面" width="100%"><br>
+      <sub><strong>按世界观裁剪可用工具</strong><br>古风/架空世界自动移除现代联网搜索能力</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/ta-memory.webp" alt="祂四主语隔离记忆库与编辑锁" width="100%"><br>
+      <sub><strong>四主语隔离与手写编辑锁</strong><br>用户手写纠正覆盖旧抽条并标 <code>superseded</code></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 解决的核心工程问题
+
+| 长记忆对话痛点 | 「祂 / Ta」的工程解法 | 关键约束机制 |
+| --- | --- | --- |
+| 记忆全量注入撑爆窗口；切片 RAG 易丢失主语与情景边界 | **3 类常驻 + 11 组情景目录召回** | 每轮直发 3 类常驻锚点（称呼/关系/表达）；其余 11 组按窗口余量走 **2 阶（全目录装入）** 或 **3 阶（先判组再选子目录）** 路径，严控在 **70% 配置预算**内，8 秒超时退回本地二元组检索。 |
+| 用户手动改过的事实被后台抽取记录覆写冲突 | **四主语隔离 + `factKey` 纠正链** | 记忆显式划分 `user` / `character` / `shared` / `world` 四域；<code>applyCorrections()</code> 按归一化话题主干让手写锁覆盖只读抽取记录，旧条标 <code>superseded</code> 保留原文可核查。 |
+| 古风/架空角色调用现代搜索或报电子时钟出戏 | **`worldviewGuard` 门控 + 尾部注入天色** | 在非现代时代下从 Tool Schema 中直接移除 <code>web_search</code> 并注入禁区词；实时时间或 8 档天色只追加在末尾 <code>user</code> 消息，保证系统前缀稳定不变以利缓存复用。 |
+| 导入上百兆历史聊天 ZIP 归档导致端侧内存溢出 | **中央目录预检 + 滑窗分块归并** | 先用 <code>fflate</code> 读取中央目录与 <code>manifest v3</code>，沿 <code>current_message_id → parent_id</code> 还原主干分支，去重后按 6 万字窗口（重 500 字）有序整理。 |
+
+---
+
+## 开源核心模块（`src/`，零第三方依赖 · MIT）
+
+| 模块文件 | 职责边界 | 核心导出 |
+| --- | --- | --- |
+| [`src/catalog.mjs`](src/catalog.mjs) | 确定性 Token 估算与 Pass-1 目录摘要格式化（原始正文零透传） | `buildCatalog`、`formatCatalogForPrompt`、`estimateTokens` |
+| [`src/select.mjs`](src/select.mjs) | 中英文二元组匹配器与白名单约束的 LLM JSON 选组路由 | `createKeywordSelector`、`createLlmSelector`、`normalizeSelection` |
+| [`src/fetch.mjs`](src/fetch.mjs) | 常驻优先 + 预算硬门控的 Pass-2 确定性注入装配器 | `fetchBudgetedGroups` |
+| [`src/pipeline.mjs`](src/pipeline.mjs) | 两阶段检索完整编排与 Token 节省对比追踪输出 | `runRetrievalPipeline`、`formatTraceSummary` |
+| [`src/worldview-guard.mjs`](src/worldview-guard.mjs) | 按世界观裁剪 OpenAI Tool 列表、年代禁区规则与 8 档尾部天色 | `defaultWorldviewFor`、`allowedToolsFor`、`buildTimeContext`、`buildWorldviewRules` |
+
+完整交互轨迹演练与架构图谱见：[**ssrqy.cn/projects/ta/**](https://ssrqy.cn/projects/ta/)
+
+---
+
+## 本地运行单元测试（`Node >= 18`，免 `npm install`）
 
 ```bash
-# 运行 20 个 node:test 单元测试与端到端测试
-npm test
-
-# 运行虚构咖啡店知识库三场景演示（标准检索 / 极限预算截断 / LLM 接口示例）
-npm run demo
+git clone https://github.com/qy70/ta-long-memory.git
+cd ta-long-memory
+node --test test/*.test.mjs
+node examples/demo.mjs
 ```
 
-### 核心文件说明
-
-- `src/catalog.mjs`：确定性中英文 `estimateTokens`、目录校验与 `buildCatalog`、Pass 1 目录渲染（确保 `entries` 不包含原文 `content`）。
-- `src/select.mjs`：默认加权关键词规则选择器 `createKeywordSelector`、可插拔模型路由适配器 `createLlmSelector`、JSON 解析及防幻觉标准化 `normalizeSelection`。
-- `src/fetch.mjs`：常驻层兜底注入、按优先级队列装入、严格预算截断与报告 `fetchBudgetedGroups`。
-- `src/pipeline.mjs`：串联两阶段流水线 `runRetrievalPipeline` 与人类可读日志 `formatTraceSummary`。
-- `examples/coffee-shop-kb.mjs` & `examples/demo.mjs`：完全虚构的 11 分组「精品咖啡店运营知识库」演示。
-
 ---
 
-## 适用边界
+## 许可边界说明
 
-- **最适合场景：** 10–200 个清晰主题分组的 Agent 系统记忆、团队 SOP 手册、产品知识库；需要**常驻护栏必达**、**路由可解释**和**严格预算控费**的生产链路。
-- **应用前提：** 要求每个分组具备准确的标题与一句话摘要；若面对无人工分类的超大规模异构语料，可在进入本两阶段流程前增加一层粗检索或分片目录索引。
-
----
-
-## 开源协议
-
-MIT © [Qianyu (Jiahua Wang)](https://ssrqy.cn/work/)
+- 本仓库公开的 `src/`、`test/` 与 `examples/` 核心工程模块采用 **[MIT License](LICENSE)** 开源。
+- 完整的「祂 / Ta」Android v2.1.4 与 Web PWA 前端界面及同源代理服务端源码属于专有产品代码，不在本公开仓内分发。

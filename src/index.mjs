@@ -16,3 +16,11 @@ export {
 export { fetchBudgetedGroups } from './fetch.mjs';
 
 export { runRetrievalPipeline, formatTraceSummary } from './pipeline.mjs';
+
+export {
+  defaultWorldviewFor,
+  buildTimeContext,
+  buildWorldviewRules,
+  normalizeDocKind,
+  allowedToolsFor
+} from './worldview-guard.mjs';

@@ -1,170 +1,94 @@
-# Directory-First Two-Pass Retrieval
+<h1 align="center">Ta (「祂」) — Long-Memory AI</h1>
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+<p align="center">
+  <strong>Cross-platform Long-Memory AI Application (Android <code>v2.1.4</code> + Web PWA)</strong><br>
+  Directory-First Two-Pass Retrieval · Four-Subject Memory Isolation · Worldview Era Tool Gating
+</p>
 
-A zero-dependency Node.js (ESM) reference implementation of **Directory-First Two-Pass Retrieval**—an interpretable alternative to naive prompt stuffing and blind chunk-level RAG for structured agent knowledge bases.
+<p align="center">
+  English &nbsp;·&nbsp; <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-Instead of dumping an entire knowledge base into every prompt or slicing documents into arbitrary embedding chunks, the pipeline splits retrieval into two clean boundaries:
-1. **Pass 1 (Catalog Routing):** The selector sees *only* a lightweight directory index (group ID, title, one-line summary, tags, and token estimate) and decides which knowledge groups are needed.
-2. **Pass 2 (Deterministic Budgeted Fetch):** A deterministic fetcher loads all `resident` policy layers first, pulls selected full-text groups in priority order, enforces a strict context budget ceiling (default `70%` of the context window), and truncates or drops overflow with an explicit audit trace.
+<p align="center">
+  <a href="https://ssrqy.cn/ta/app/"><img src="https://img.shields.io/badge/Try_Web_PWA-ssrqy.cn%2Fta%2Fapp-2f6fed?style=flat-square" alt="Web PWA"></a>
+  <a href="https://ssrqy.cn/en/projects/ta/"><img src="https://img.shields.io/badge/Architecture-ssrqy.cn%2Fen%2Fprojects%2Fta-27272a?style=flat-square" alt="Architecture"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/OSS_Core-MIT_License-27272a?style=flat-square" alt="MIT License"></a>
+  <img src="https://img.shields.io/badge/Runtime-Zero_Dependency_ESM-27272a?style=flat-square" alt="Zero Dependency ESM">
+</p>
 
----
-
-## Why Not Naive Prompt Stuffing or Blind Vector RAG?
-
-| Approach | Context Waste | Structural Integrity | Debuggability | Predictable Budget |
-|---|---|---|---|---|
-| **Naive Prompt Stuffing** | Severe — pays for irrelevant groups on every turn | Preserved | High | Fragile as corpus grows |
-| **Blind Vector / Chunk RAG** | Moderate — top-k chunks often miss surrounding context | Broken across mid-paragraph cuts | Opaque cosine similarity scores | Hard to guarantee resident rules |
-| **Directory-First Two-Pass** | Minimal — Pass 1 sees ~15–30% catalog; Pass 2 pulls exact hits | Preserved at logical group boundaries | Complete per-group trace & reason | Hard deterministic ceiling + priority queue |
-
-- **Why not stuff everything into the prompt?** Every unrelated procedure competes for model attention ("lost in the middle"), drives up latency, and burns tokens linearly as the knowledge base expands.
-- **Why not blind embedding chunking?** Operational SOPs, policies, and recipes are naturally authored in coherent sections. Splitting them by fixed character windows severs preconditions from steps, while semantic top-*k* retrieval easily drops mandatory guardrails or selects redundant overlap.
+> **Product & Open-Source Boundary:** **Ta (「祂」)** is a shipped Android (`v2.1.4`, Expo 58 + React Native 0.88.1 + `expo-sqlite`) and Web PWA (`IndexedDB` + same-origin proxy) application available live at [**ssrqy.cn/ta/app/**](https://ssrqy.cn/ta/app/). This repository publishes the **MIT-licensed zero-dependency engineering core modules** (`src/`: directory-first two-pass retrieval, budget allocation, and worldview era tool gating) plus full system design specs; full client UI, keystore glue, and hosted proxy code stay private.
 
 ---
 
-## Architecture
+## Live Application Screenshots
 
-```text
-User Query
-    │
-    ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ PASS 1: Lightweight Catalog Routing (Zero Full-Text Exposure)           │
-│                                                                         │
-│   Catalog Index Only ──► [ Selector Interface ]                         │
-│   • id, title, summary     • Default: createKeywordSelector()           │
-│   • tags, token estimate   • Pluggable: createLlmSelector({ complete }) │
-│   • [RESIDENT] badge       • Output: { selectedIds, reasoning }         │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │ selectedIds
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│ PASS 2: Deterministic Budgeted Fetch (Hard Ceiling: e.g. 70% Window)    │
-│                                                                         │
-│   1. Pin all `resident: true` groups first (priority descending)        │
-│   2. Enqueue validated `selectedIds` (priority descending)              │
-│   3. Load full group sections until reaching `effectiveBudgetTokens`    │
-│   4. Boundary-snap truncation or clean drop + quarantine unknown IDs    │
-└────────────────────────────────────┬────────────────────────────────────┘
-                                     │
-                                     ▼
-   { contextText, loadedGroups, droppedGroups, metrics, trace }
-```
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/ta-home.webp" alt="Ta Multi-Character and Worldview Home" width="100%"><br>
+      <sub><strong>Character &amp; Worldview Matrix</strong><br>Independent eras, personas, and memory scopes</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/ta-chat.webp" alt="Ta Worldview Tool Gating Conversation" width="100%"><br>
+      <sub><strong>Worldview Era Tool Gating</strong><br>Removes modern web search in historical eras</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/screenshots/ta-memory.webp" alt="Ta Four-Subject Memory Store" width="100%"><br>
+      <sub><strong>4-Subject Memory &amp; User Locks</strong><br>Manual corrections supersede extracted rows</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-## Repository Structure
+## Key Problems & Engineering Design
 
-```text
-.
-├── src/
-│   ├── catalog.mjs         # Token estimator, catalog builder, Pass-1 prompt formatter
-│   ├── select.mjs          # Deterministic keyword selector, LLM adapter & sanitizer
-│   ├── fetch.mjs           # Resident pinning, priority queue & strict budget enforcer
-│   ├── pipeline.mjs        # End-to-end two-pass orchestrator & trace summary formatter
-│   └── index.mjs           # Public ESM entrypoint
-├── examples/
-│   ├── coffee-shop-kb.mjs  # Synthetic 11-group cafe operations knowledge base
-│   └── demo.mjs            # 3-scenario walkthrough (standard, tight budget, LLM router)
-├── test/
-│   ├── catalog.test.mjs
-│   ├── select.test.mjs
-│   ├── fetch.test.mjs
-│   └── pipeline.test.mjs
-├── package.json
-├── README.md
-├── README.zh-CN.md
-└── LICENSE
-```
+| Problem in Long-Term LLM Conversations | Design Choice in Ta (「祂」) | Core Mechanism |
+| --- | --- | --- |
+| Full memory injection blows past context limits; raw chunk RAG loses attribution | **3 Resident + 11 Episodic Directory Catalog** | Injects 3 pinned anchors (`address`, `relationship`, `speaking_style`) and routes the remaining 11 scenario groups via conditional 2-pass / 3-pass catalog selection within a **70% configured context budget**. |
+| User edits collide with later background memory extraction | **4-Subject Isolation + `factKey` Overrides** | Separates `user`, `character`, `shared`, and `world`; `applyCorrections()` resolves normalized stems so user-locked notes mark stale extracted rows as `superseded` while preserving raw provenance. |
+| Historical / fantasy characters break immersion using search tools or modern clocks | **`worldviewGuard` Tool Pruning + Suffix Time** | Strips `web_search` from the model tool schema outside allowed eras, injects `unknownModernConcepts` rules, and appends timestamps or 8-phase sky cues only at the **user turn suffix** so static system prefixes stay stable. |
+| Large exported chat archives crash browser/mobile RAM during import | **Central-Dir ZIP Preflight + Sliding Chunks** | Uses `fflate` to inspect ZIP central directories & `manifest v3`, walks `current_message_id -> parent_id` to extract the main thread, deduplicates turns, and chunks LLM summarization in 60k-char windows with 500-char overlap. |
 
 ---
 
-## Quick Start
+## Architecture Breakdown
 
-Requires **Node.js >= 18** with zero external dependencies.
+1. **Multi-Turn Ingestion & Session Coalescing**: Pre-checks text (`<= 30k` chars) & images (`<= 3` per turn, aspect ratio guard), persists local turns before calling remote providers, and coalesces rapid user messages (`800ms` window, `2000ms` max) per session.
+2. **Conditional 2-Pass vs. 3-Pass Retrieval Chain**:
+   - **Fits within 70% window**: Runs direct sub-catalog selection (`<= 40` topics) + reply generation (2 LLM calls).
+   - **Catalog exceeds window**: Routes across 11 group summaries first (`4,096` token judge cap, `8s` timeout fallback to local bigram matcher), then expands only selected sub-topics.
+   - **Trim priority on budget overrun**: Evicts oldest chat history first, tail retrieval evidence second, then further history trimming — aborting before dispatch if fixed base + current turn exceed budget.
+3. **Cross-Platform Client Security**:
+   - **Android**: Per-provider secret binding in `Android Keystore` over `expo-sqlite` JSON + sequence indexes.
+   - **Web PWA**: Zero plaintext keys in browser storage; requests route cleanly through a same-origin proxy.
+
+Deep architecture blueprints and scenario trace walkthroughs: [**ssrqy.cn/en/projects/ta/**](https://ssrqy.cn/en/projects/ta/)
+
+---
+
+## Open-Source Core Modules (`src/`, Zero Dependencies, MIT)
+
+| Module | Responsibility | Key Exports |
+| --- | --- | --- |
+| [`src/catalog.mjs`](src/catalog.mjs) | Deterministic token estimation & Pass-1 summary formatting (keeps raw bodies isolated) | `buildCatalog`, `formatCatalogForPrompt`, `estimateTokens` |
+| [`src/select.mjs`](src/select.mjs) | CJK/Latin bigram selector & allowlist-enforced LLM JSON group router | `createKeywordSelector`, `createLlmSelector`, `normalizeSelection` |
+| [`src/fetch.mjs`](src/fetch.mjs) | Budgeted Pass-2 injection guaranteeing resident groups and hard ceiling enforcement | `fetchBudgetedGroups` |
+| [`src/pipeline.mjs`](src/pipeline.mjs) | End-to-end two-pass orchestrator with token-savings telemetry & execution trace | `runRetrievalPipeline`, `formatTraceSummary` |
+| [`src/worldview-guard.mjs`](src/worldview-guard.mjs) | Era-aware OpenAI tool pruning, anachronism guards & 8-phase user-tail time cues | `defaultWorldviewFor`, `allowedToolsFor`, `buildTimeContext`, `buildWorldviewRules` |
+
+### Run Locally (`Node >= 18`, Zero `npm install` Needed)
 
 ```bash
-# Run the 20-case node:test suite
-npm test
-
-# Run the interactive coffee-shop knowledge base demo
-npm run demo
+git clone https://github.com/qy70/ta-long-memory.git
+cd ta-long-memory
+node --test test/*.test.mjs
+node examples/demo.mjs
 ```
-
-### Sample Demo Output (Synthetic 11-Group Store KB)
-
-On the bundled 11-group knowledge base (`2,164` tokens full corpus vs `659` tokens Pass-1 catalog):
-
-- **Standard query (70% of 4,096 ctx = 2,867t budget):**
-  - Loads resident guardrails + 3 matched SOPs (`789` tokens injected in Pass 2).
-  - **63.5% Pass-2 context reduction** (`33.1%` net end-to-end reduction even when counting the Pass-1 catalog).
-- **Tight budget (`1,000` ctx * 0.70 = `700`t budget):**
-  - Pins `store-guardrails` (`165t`), loads P85 groups (`allergen-dietary-matrix`, `pos-refund-sop`), safely truncates P80 (`milk-steaming-plant-based` at `93t`), and drops P70 (`loyalty-app-troubleshooting`) with `usedTokens: 699 / 700`.
-
----
-
-## Design Trade-Offs
-
-1. **Structural Isolation Over Prompt Trust:** `buildCatalog()` constructs frozen Pass-1 `entries` that deliberately omit `content`. Pass-1 selectors are physically unable to leak or overfit on raw body text.
-2. **Resident Layer Decoupling:** The default keyword selector skips `resident` entries so they never consume `maxGroups` slots; Pass 2 always injects resident policies first regardless of selector output.
-3. **Priority-Ordered Budget Enforcement Over FIFO:** When Pass 1 selects more groups than the 70% ceiling permits, Pass 2 sorts candidates by explicit `priority` rather than arbitrary insertion order, preserving high-stakes guardrails and SOPs.
-4. **Zero-Dependency Token Accounting:** Built-in `estimateTokens()` handles both Latin prose and CJK text deterministically using the exact same `formatGroupSection()` helper used during assembly, preventing off-by-one budget drift. Custom tokenizers (e.g., `tiktoken`) can be injected via `tokenEstimator`.
-5. **Pluggable Selector Contract:** Ships with a fast, deterministic `createKeywordSelector()` for zero-latency/offline runs alongside `createLlmSelector({ complete })` to plug in any chat-completion model without vendor lock-in.
-
----
-
-## Programmatic Usage & LLM Selector Adapter
-
-```js
-import {
-  buildCatalog,
-  createLlmSelector,
-  runRetrievalPipeline
-} from 'directory-first-retrieval';
-
-const catalog = buildCatalog(groups);
-
-const llmSelector = createLlmSelector({
-  name: 'custom-llm-router',
-  async complete({ systemPrompt, userPrompt }) {
-    // Call any OpenAI / Anthropic / DeepSeek / local Ollama endpoint here.
-    // Must return JSON (or fenced JSON) containing { "selectedIds": [...] }.
-    return JSON.stringify({
-      selectedIds: ['espresso-calibration'],
-      reasoning: 'Query asks about espresso extraction time.'
-    });
-  }
-});
-
-const result = await runRetrievalPipeline({
-  query: 'How do I fix a sour 19-second espresso shot?',
-  catalog,
-  selector: llmSelector,
-  contextWindowTokens: 8192,
-  budgetRatio: 0.7
-});
-
-console.log(result.contextText);
-console.log(result.trace);
-```
-
----
-
-## Ideal Use Cases & Scope Boundaries
-
-**Where this pattern excels:**
-- Agent system prompts, operational runbooks, SOPs, product manuals, and topic knowledge bases organized into **10–200 coherent logical groups**.
-- Workloads that require **hard safety/policy guarantees** (`resident` layers), **explainable routing traces**, and **strict token-budget governance**.
-- Multi-model or cost-sensitive pipelines where a lightweight router (deterministic rules or a fast small model) selects context for a downstream reasoning model.
-
-**Scope boundaries to keep in mind:**
-- This pattern relies on well-authored group titles and one-line summaries; poorly summarized directories degrade Pass-1 recall.
-- Two-pass LLM routing adds one fast routing step when using `createLlmSelector` (zero extra network round-trips when using `createKeywordSelector`).
-- For massive unstructured corpora (tens of thousands of raw documents without curated group metadata), pair a first-stage search index or hierarchical catalog sharding ahead of Pass 2 fetching.
 
 ---
 
 ## License
 
-MIT © [Qianyu (Jiahua Wang)](https://ssrqy.cn/en/projects/ta/)
+- Core open-source modules in this repository (`src/`, `test/`, `examples/`) are licensed under the **[MIT License](LICENSE)**.
+- The shipped Ta Android (`v2.1.4`) and Web PWA frontend/proxy source code are proprietary and not redistributed here.
