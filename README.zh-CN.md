@@ -58,13 +58,23 @@
 | --- | --- | --- |
 | [`src/catalog.mjs`](src/catalog.mjs) | 确定性 Token 估算与 Pass-1 目录摘要格式化（原始正文零透传） | `buildCatalog`、`formatCatalogForPrompt`、`estimateTokens` |
 | [`src/select.mjs`](src/select.mjs) | 中英文二元组匹配器与白名单约束的 LLM JSON 选组路由 | `createKeywordSelector`、`createLlmSelector`、`normalizeSelection` |
-| [`src/fetch.mjs`](src/fetch.mjs) | 常驻优先 + 预算硬门控的 Pass-2 确定性注入装配器 | `fetchBudgetedGroups` |
+| [`src/fetch.mjs`](src/fetch.mjs) | 先确认所有常驻组能完整装入，再加入可选内容 | `fetchBudgetedGroups` |
 | [`src/pipeline.mjs`](src/pipeline.mjs) | 两阶段检索完整编排与 Token 节省对比追踪输出 | `runRetrievalPipeline`、`formatTraceSummary` |
 | [`src/worldview-guard.mjs`](src/worldview-guard.mjs) | 按世界观裁剪 OpenAI Tool 列表、年代禁区规则与 8 档尾部天色 | `defaultWorldviewFor`、`allowedToolsFor`、`buildTimeContext`、`buildWorldviewRules` |
 
 完整交互轨迹演练与架构图谱见：[**ssrqy.cn/projects/ta/**](https://ssrqy.cn/projects/ta/)
 
 ---
+
+## 预算不足时的行为
+
+执行 `node examples/demo.mjs` 可复现咖啡店样例，使用本地关键词和模拟模型。第一组查询含目录估算为 1,448 个 token，全量文本为 2,164 个。样例仅说明这一组输入的差异，实际计费取决于服务商。
+
+调用 `fetchBudgetedGroups` 或 `runRetrievalPipeline` 后先读 `result.status`。`ready` 表示常驻组完整，可选组仍可能被截断或丢弃。若扣除预留后常驻内容装不下，返回 `insufficient_resident_budget`、空上下文和空加载列表。此时应停止生成，缩减必需内容或提高预算后重试。
+
+可从检索结果的 `budget.requiredResidentTokens` 和 `budget.residentShortfallTokens` 查看所需量与缺口。被阻止的请求不计算节省比例，相关指标为 `null`。默认计数使用估算器，若有指定模型的计数器，请在建目录和检索时提供相同的 `tokenEstimator`。[查看回归测试](test/resident-budget.test.mjs)
+
+以上行为适用于公开 MIT 模块。完整 Web 应用将聊天记录存入 IndexedDB。体验模式使用本地模拟回复。在线模型会收到本轮消息及相关历史或记忆，受支持的服务商通过本站同源代理转发请求和用户提供的 API 密钥。部分接口会在填写密钥后、保存前查询模型列表。联网搜索和使用诊断默认开启，可在设置中关闭。
 
 ## 本地运行单元测试（`Node >= 18`，免 `npm install`）
 

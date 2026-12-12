@@ -1,6 +1,6 @@
 /**
  * Pass 2 Deterministic Budgeted Fetcher:
- * - Always injects `resident` groups first (even if omitted by Pass 1 selector)
+ * - Requires all resident groups to fit before including optional context
  * - Loads selected groups strictly in descending priority order
  * - Enforces hard token budget (default: 70% of context window)
  * - Truncates or drops overflowing groups with transparent reporting
@@ -130,6 +130,11 @@ export function fetchBudgetedGroups(options) {
     throw new RangeError('reservedTokens must be a non-negative finite number.');
   }
 
+  if (maxBudgetTokens !== undefined && (!Number.isFinite(maxBudgetTokens) || maxBudgetTokens < 0)) {
+    throw new RangeError('maxBudgetTokens must be a non-negative finite number.');
+  }
+  if (typeof tokenEstimator !== 'function') throw new TypeError('tokenEstimator must be a function.');
+
   const grossBudgetTokens =
     maxBudgetTokens !== undefined
       ? Math.max(0, Math.floor(maxBudgetTokens))
@@ -173,22 +178,42 @@ export function fetchBudgetedGroups(options) {
 
   const orderedQueue = [...residentQueue, ...onDemandCandidates.map((c) => c.group.id)];
 
+  // Preflight the complete resident prefix, including separators. A short
+  // optional note must never replace a required rule that failed to fit.
+  const residentText = residentQueue.map((id) => formatGroupSection(catalog.getGroup(id))).join('\n\n');
+  const requiredResidentTokens = residentText ? tokenEstimator(residentText) : 0;
+  if (!Number.isFinite(requiredResidentTokens) || requiredResidentTokens < 0) {
+    throw new RangeError('Invalid resident token estimate.');
+  }
+  const residentShortfallTokens = Math.max(0, requiredResidentTokens - effectiveBudgetTokens);
+  const blocked = residentShortfallTokens > 0;
+  const status = blocked ? 'insufficient_resident_budget' : 'ready';
   let contextText = '';
   let usedTokens = 0;
   let truncatedCount = 0;
-  let overflowed = false;
+  let overflowed = blocked;
 
   const loadedGroups = [];
   const droppedGroups = [];
 
   for (const id of orderedQueue) {
     const group = catalog.getGroup(id);
+    if (blocked) {
+      droppedGroups.push({
+        id, title: group.title, resident: group.resident, priority: group.priority,
+        reason: group.resident ? status : 'blocked_by_resident_budget',
+        originalTokens: group.sectionTokens
+      });
+      continue;
+    }
     const section = formatGroupSection(group);
     const separator = contextText.length > 0 ? '\n\n' : '';
     const candidateText = `${contextText}${separator}${section}`;
     const candidateTotalTokens = tokenEstimator(candidateText);
 
-    if (candidateTotalTokens <= effectiveBudgetTokens) {
+    // A tokenizer can assign more tokens to a prefix than to the full text.
+    // The combined resident cost was checked above, so never trim its members.
+    if (group.resident || candidateTotalTokens <= effectiveBudgetTokens) {
       const deltaTokens = candidateTotalTokens - usedTokens;
       contextText = candidateText;
       usedTokens = candidateTotalTokens;
@@ -244,6 +269,7 @@ export function fetchBudgetedGroups(options) {
     effectiveBudgetTokens > 0 ? Number((usedTokens / effectiveBudgetTokens).toFixed(4)) : 0;
 
   return {
+    status,
     contextText,
     loadedGroups,
     droppedGroups,
@@ -254,6 +280,8 @@ export function fetchBudgetedGroups(options) {
       grossBudgetTokens,
       reservedTokens: Math.floor(reservedTokens),
       effectiveBudgetTokens,
+      requiredResidentTokens,
+      residentShortfallTokens,
       usedTokens,
       remainingTokens,
       utilizationRatio,

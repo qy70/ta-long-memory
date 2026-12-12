@@ -20,6 +20,12 @@
 
 ---
 
+## Reproduce the retrieval example
+
+Run `node examples/demo.mjs` with Node.js 18 or later. The coffee shop fixture uses a local keyword selector and a simulated model. Its first query uses an estimated 1,448 tokens including the catalog, compared with 2,164 for the full text. These figures describe one example. Actual provider token counts and costs vary.
+
+[Read the example](examples/demo.mjs) · [Inspect the budget tests](test/resident-budget.test.mjs)
+
 ## Live Application Screenshots
 
 <table>
@@ -61,7 +67,7 @@
    - **Trim priority on budget overrun**: Evicts oldest chat history first, tail retrieval evidence second, then further history trimming — aborting before dispatch if fixed base + current turn exceed budget.
 3. **Cross-Platform Client Security**:
    - **Android**: Per-provider secret binding in `Android Keystore` over `expo-sqlite` JSON + sequence indexes.
-   - **Web PWA**: Zero plaintext keys in browser storage; requests route cleanly through a same-origin proxy.
+   - **Web PWA**: Chat history is stored in IndexedDB. Online requests include the current message and relevant history or memories. For supported providers, a same-origin proxy forwards the request and the supplied API key. The local demo uses simulated replies. Some providers check for models when a key is entered, before saving. Search and usage diagnostics are enabled by default and can be turned off in Settings.
 
 Deep architecture blueprints and scenario trace walkthroughs: [**ssrqy.cn/en/projects/ta/**](https://ssrqy.cn/en/projects/ta/)
 
@@ -73,9 +79,15 @@ Deep architecture blueprints and scenario trace walkthroughs: [**ssrqy.cn/en/pro
 | --- | --- | --- |
 | [`src/catalog.mjs`](src/catalog.mjs) | Deterministic token estimation & Pass-1 summary formatting (keeps raw bodies isolated) | `buildCatalog`, `formatCatalogForPrompt`, `estimateTokens` |
 | [`src/select.mjs`](src/select.mjs) | CJK/Latin bigram selector & allowlist-enforced LLM JSON group router | `createKeywordSelector`, `createLlmSelector`, `normalizeSelection` |
-| [`src/fetch.mjs`](src/fetch.mjs) | Budgeted Pass-2 injection guaranteeing resident groups and hard ceiling enforcement | `fetchBudgetedGroups` |
+| [`src/fetch.mjs`](src/fetch.mjs) | Requires the full resident prefix to fit before adding optional groups | `fetchBudgetedGroups` |
 | [`src/pipeline.mjs`](src/pipeline.mjs) | End-to-end two-pass orchestrator with token-savings telemetry & execution trace | `runRetrievalPipeline`, `formatTraceSummary` |
 | [`src/worldview-guard.mjs`](src/worldview-guard.mjs) | Era-aware OpenAI tool pruning, anachronism guards & 8-phase user-tail time cues | `defaultWorldviewFor`, `allowedToolsFor`, `buildTimeContext`, `buildWorldviewRules` |
+
+### Required context and small budgets
+
+Check `result.status` after `fetchBudgetedGroups` or `runRetrievalPipeline`. A `ready` result includes every resident group in full. Optional groups may be shortened or omitted. If the resident prefix cannot fit after reservations, `insufficient_resident_budget` returns empty context and no loaded groups. Stop before generating a reply. Reduce required content or increase the available budget and try again.
+
+The fetch result's `budget.requiredResidentTokens` and `budget.residentShortfallTokens` report the size and deficit. Blocked runs report null savings. The default estimator approximates token counts. For provider-specific accounting, use the same deterministic `tokenEstimator` when building the catalog and fetching context. This contract covers the MIT modules in this repository.
 
 ### Run Locally (`Node >= 18`, Zero `npm install` Needed)
 

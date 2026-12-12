@@ -94,15 +94,17 @@ export async function runRetrievalPipeline(options) {
   const endToEndSavingsRatio =
     fullCorpusTokens > 0 ? Number((endToEndTokensSaved / fullCorpusTokens).toFixed(4)) : 0;
 
+  const ready = fetchResult.status === 'ready';
   const metrics = {
     fullCorpusTokens,
     pass1CatalogTokens,
     pass2ContextTokens,
     combinedTwoPassTokens,
-    contextTokensSaved,
-    contextSavingsRatio,
-    endToEndTokensSaved,
-    endToEndSavingsRatio
+    // An empty, blocked context is not a successful token saving.
+    contextTokensSaved: ready ? contextTokensSaved : null,
+    contextSavingsRatio: ready ? contextSavingsRatio : null,
+    endToEndTokensSaved: ready ? endToEndTokensSaved : null,
+    endToEndSavingsRatio: ready ? endToEndSavingsRatio : null
   };
 
   const trace = {
@@ -119,6 +121,9 @@ export async function runRetrievalPipeline(options) {
       durationMs: pass1DurationMs
     },
     pass2: {
+      status: fetchResult.status,
+      requiredResidentTokens: fetchResult.budget.requiredResidentTokens,
+      residentShortfallTokens: fetchResult.budget.residentShortfallTokens,
       effectiveBudgetTokens: fetchResult.budget.effectiveBudgetTokens,
       usedTokens: fetchResult.budget.usedTokens,
       remainingTokens: fetchResult.budget.remainingTokens,
@@ -144,6 +149,7 @@ export async function runRetrievalPipeline(options) {
   };
 
   return {
+    status: fetchResult.status,
     query,
     contextText: fetchResult.contextText,
     catalog,
@@ -177,6 +183,8 @@ export function formatTraceSummary(result) {
     `Pass 2 Budget: ${trace.pass2.usedTokens}/${trace.pass2.effectiveBudgetTokens}t used (${trace.pass2.overflowed ? 'BUDGET CAPPED' : 'within budget'})`,
     `Pass 2 Loaded: ${loadedLabel || 'none'}`,
     `Pass 2 Dropped: ${droppedLabel}`,
-    `Token Comparison: Naive Stuffing=${metrics.fullCorpusTokens}t vs Pass2 Context=${metrics.pass2ContextTokens}t (saved ${(metrics.contextSavingsRatio * 100).toFixed(1)}%) | End-to-End w/ Catalog=${metrics.combinedTwoPassTokens}t (net saved ${(metrics.endToEndSavingsRatio * 100).toFixed(1)}%)`
+    trace.pass2.status !== 'ready'
+      ? `Pass 2 blocked: resident groups require ${trace.pass2.requiredResidentTokens}t (short by ${trace.pass2.residentShortfallTokens}t). Do not send this context.`
+      : `Token Comparison: Naive Stuffing=${metrics.fullCorpusTokens}t vs Pass2 Context=${metrics.pass2ContextTokens}t (saved ${(metrics.contextSavingsRatio * 100).toFixed(1)}%) | End-to-End w/ Catalog=${metrics.combinedTwoPassTokens}t (net saved ${(metrics.endToEndSavingsRatio * 100).toFixed(1)}%)`
   ].join('\n');
 }

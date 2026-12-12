@@ -77,6 +77,14 @@ async function main() {
     budgetRatio: 0.7
   });
   console.log(formatTraceSummary(result3));
+
+  printDivider('4. Required context does not fit. Stop before generating a reply.');
+  const blocked = await runRetrievalPipeline({
+    query: 'How should I handle an allergy question?',
+    catalog,
+    maxBudgetTokens: 25
+  });
+  console.log(formatTraceSummary(blocked));
 }
 
 main().catch((err) => {
