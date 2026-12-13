@@ -1,8 +1,8 @@
 <h1 align="center">Ta (「祂」) — Long-Memory AI</h1>
 
 <p align="center">
-  <strong>Cross-platform Long-Memory AI Application (Android <code>v2.1.4</code> + Web PWA)</strong><br>
-  Directory-First Two-Pass Retrieval · Four-Subject Memory Isolation · Worldview Era Tool Gating
+  <strong>Switch AI models and pick up the conversation where you left off.</strong><br>
+  Import past chats, inspect what Ta remembers about you and your characters, and correct a detail when it gets one wrong.
 </p>
 
 <p align="center">
@@ -10,13 +10,14 @@
 </p>
 
 <p align="center">
-  <a href="https://ssrqy.cn/ta/app/"><img src="https://img.shields.io/badge/Try_Web_PWA-ssrqy.cn%2Fta%2Fapp-2f6fed?style=flat-square" alt="Web PWA"></a>
-  <a href="https://ssrqy.cn/en/projects/ta/"><img src="https://img.shields.io/badge/Architecture-ssrqy.cn%2Fen%2Fprojects%2Fta-27272a?style=flat-square" alt="Architecture"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/OSS_Core-MIT_License-27272a?style=flat-square" alt="MIT License"></a>
-  <img src="https://img.shields.io/badge/Runtime-Zero_Dependency_ESM-27272a?style=flat-square" alt="Zero Dependency ESM">
+  <a href="https://ssrqy.cn/ta/app/"><strong>Open the web app</strong></a> &nbsp;·&nbsp;
+  <a href="https://ssrqy.cn/ta/">Get Android v2.1.4</a> &nbsp;·&nbsp;
+  <a href="https://ssrqy.cn/en/projects/ta/">Explore the architecture</a>
 </p>
 
-> **Product & Open-Source Boundary:** **Ta (「祂」)** is a shipped Android (`v2.1.4`, Expo 58 + React Native 0.88.1 + `expo-sqlite`) and Web PWA (`IndexedDB` + same-origin proxy) application available live at [**ssrqy.cn/ta/app/**](https://ssrqy.cn/ta/app/). This repository publishes the **MIT-licensed zero-dependency engineering core modules** (`src/`: directory-first two-pass retrieval, budget allocation, and worldview era tool gating) plus full system design specs; full client UI, keystore glue, and hosted proxy code stay private.
+The web app’s **demo mode** uses simulated replies. Before connecting a model, [review how the app handles messages and API keys](#web-app-privacy-and-api-keys).
+
+The [memory modules](src/) use the [MIT license](LICENSE). They select relevant memories within a context budget and limit tools by story setting. [Run the coffee shop example](#reproduce-the-retrieval-example) to see which memories fit. The Android and web interfaces, Android Keystore integration and hosted proxy are private.
 
 ---
 
@@ -26,7 +27,9 @@ Run `node examples/demo.mjs` with Node.js 18 or later. The coffee shop fixture u
 
 [Read the example](examples/demo.mjs) · [Inspect the budget tests](test/resident-budget.test.mjs)
 
-## Live Application Screenshots
+## App screenshots
+
+These screenshots show v2.0.1. The Android download above is v2.1.4.
 
 <table>
   <tr>
@@ -67,7 +70,10 @@ Run `node examples/demo.mjs` with Node.js 18 or later. The coffee shop fixture u
    - **Trim priority on budget overrun**: Evicts oldest chat history first, tail retrieval evidence second, then further history trimming — aborting before dispatch if fixed base + current turn exceed budget.
 3. **Cross-Platform Client Security**:
    - **Android**: Per-provider secret binding in `Android Keystore` over `expo-sqlite` JSON + sequence indexes.
-   - **Web PWA**: Chat history is stored in IndexedDB. Online requests include the current message and relevant history or memories. For supported providers, a same-origin proxy forwards the request and the supplied API key. The local demo uses simulated replies. Some providers check for models when a key is entered, before saving. Search and usage diagnostics are enabled by default and can be turned off in Settings.
+
+### Web app privacy and API keys
+
+Chat history is stored in IndexedDB. Online requests include the current message and relevant history or memories. For supported providers, a same-origin proxy forwards the request and the supplied API key. If you opt into model-assisted import, the selected history is sent in chunks. The local demo uses simulated replies. Some providers check for models when a key is entered, before saving. Search and usage diagnostics are enabled by default. Builds with reporting configured may send an installation identifier, a device summary and usage counts from the first launch. You can turn each feature off in Settings.
 
 Deep architecture blueprints and scenario trace walkthroughs: [**ssrqy.cn/en/projects/ta/**](https://ssrqy.cn/en/projects/ta/)
 

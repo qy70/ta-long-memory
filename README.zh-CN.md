@@ -1,8 +1,8 @@
 <h1 align="center">「祂 / Ta」— 长记忆 AI 应用与核心开源引擎</h1>
 
 <p align="center">
-  <strong>独立设计并上线的跨端长记忆 AI 应用（Android <code>v2.1.4</code> + Web PWA）</strong><br>
-  目录优先两阶段召回 · 四主语记忆隔离与人工编辑锁 · 世界观时代工具门控
+  <strong>换个模型，接着上次的话题聊。</strong><br>
+  导入过去的对话，查看「祂」记住了哪些个人偏好、角色设定和共同经历。记错了，你可以直接改。
 </p>
 
 <p align="center">
@@ -10,17 +10,22 @@
 </p>
 
 <p align="center">
-  <a href="https://ssrqy.cn/ta/app/"><img src="https://img.shields.io/badge/在线体验_Web_PWA-ssrqy.cn%2Fta%2Fapp-2f6fed?style=flat-square" alt="Web PWA"></a>
-  <a href="https://ssrqy.cn/projects/ta/"><img src="https://img.shields.io/badge/架构详述-ssrqy.cn%2Fprojects%2Fta-27272a?style=flat-square" alt="架构详述"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/核心源码协议-MIT-27272a?style=flat-square" alt="MIT 协议"></a>
-  <img src="https://img.shields.io/badge/运行依赖-零依赖_Node_ESM-27272a?style=flat-square" alt="零依赖">
+  <a href="https://ssrqy.cn/ta/app/"><strong>打开网页版</strong></a> &nbsp;·&nbsp;
+  <a href="https://ssrqy.cn/ta/">下载 Android v2.1.4</a> &nbsp;·&nbsp;
+  <a href="https://ssrqy.cn/projects/ta/">查看系统架构</a>
 </p>
 
-> **产品与开源边界说明：** **「祂 / Ta」** 是已公网交付运行的跨端长记忆产品（Android `v2.1.4` + Web PWA，在线体验地址：[**ssrqy.cn/ta/app/**](https://ssrqy.cn/ta/app/)）。本仓库遵循 MIT 协议公开其**零依赖核心工程模块**（目录优先两阶段召回、70% 预算强制裁剪与世界观时代工具门控）与系统架构文档；完整客户端 UI、Android Keystore 绑定及同源代理服务端不在此仓公开分发。
+**体验产品**　网页版体验模式使用模拟回复。接入在线模型前，请先了解[消息与密钥如何转发](#网页版隐私与密钥转发)。
+
+**运行示例**　在仓库根目录用 Node.js 18 或更高版本运行 `node examples/demo.mjs`，查看[咖啡店示例](examples/demo.mjs)如何在有限的上下文里选出相关记忆，无需安装依赖。
+
+**开源范围**　[MIT 协议](LICENSE)下的[核心代码](src/)包括记忆检索、上下文预算分配和按角色时代限制可用工具。Android 与网页界面、Android 密钥库集成和代理服务端代码保留在私有项目中。
 
 ---
 
 ## 实机产品界面
+
+下图来自 v2.0.1，页首提供 Android v2.1.4 下载。
 
 <table>
   <tr>
@@ -74,7 +79,11 @@
 
 可从检索结果的 `budget.requiredResidentTokens` 和 `budget.residentShortfallTokens` 查看所需量与缺口。被阻止的请求不计算节省比例，相关指标为 `null`。默认计数使用估算器，若有指定模型的计数器，请在建目录和检索时提供相同的 `tokenEstimator`。[查看回归测试](test/resident-budget.test.mjs)
 
-以上行为适用于公开 MIT 模块。完整 Web 应用将聊天记录存入 IndexedDB。体验模式使用本地模拟回复。在线模型会收到本轮消息及相关历史或记忆，受支持的服务商通过本站同源代理转发请求和用户提供的 API 密钥。部分接口会在填写密钥后、保存前查询模型列表。联网搜索和使用诊断默认开启，可在设置中关闭。
+以上行为适用于公开 MIT 模块。
+
+### 网页版隐私与密钥转发
+
+完整 Web 应用将聊天记录存入 IndexedDB。体验模式使用本地模拟回复。在线模型会收到本轮消息及相关历史或记忆，受支持的服务商通过本站同源代理转发请求和用户提供的 API 密钥。选择用模型辅助导入时，所选历史记录会分段发送。部分接口会在填写密钥后、保存前查询模型列表。联网搜索和使用诊断默认开启。支持上报的版本可能从首次启动起发送安装标识、设备摘要和使用统计。两项功能均可在设置中分别关闭。
 
 ## 本地运行单元测试（`Node >= 18`，免 `npm install`）
 
